@@ -485,13 +485,19 @@ function dstep(dt){
     var lanes=[-.62,0,.62],ln=lanes[Math.floor(Math.random()*3)],cols=[CY,YL,PAPER];
     D.obs.push({z:1,lane:ln,c:cols[Math.floor(Math.random()*cols.length)]});
   }
+  var steer=(D.keys.r-D.keys.l)||D.tap,px=DW/2+steer*3;
   for(var i=D.obs.length-1;i>=0;i--){
     var o=D.obs[i];
     o.z-=dt*(D.spd/320);
-    if(o.z<.13&&o.z>.03&&Math.abs(o.lane-D.x)<.34){
-      D.over=true;D.spd=0;D.flash=.4;
+    var p=1-o.z;
+    if(p>.84&&p<.96){
+      var w=18+p*215,cx=DW/2+D.curve*Math.pow(1-p,2)*68-D.x*p*95;
+      var ox=cx+o.lane*w;
+      if(Math.abs(ox-px)<36){
+        D.over=true;D.spd=0;D.flash=.4;
+      }
     }
-    if(o.z<=0)D.obs.splice(i,1);
+    if(o.z<-.08)D.obs.splice(i,1);
   }
   dhud();
 }
