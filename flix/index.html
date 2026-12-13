@@ -30,10 +30,6 @@ button,input{font:inherit}button{cursor:pointer}.shell{width:min(1280px,calc(100
 .player-area{padding:22px 0 70px}.back{margin-bottom:18px}.player-title{display:flex;align-items:baseline;justify-content:space-between;gap:20px;margin-bottom:14px}
 .player-title h2{font-size:clamp(22px,4vw,38px);letter-spacing:-.07em;margin:0}
 .player-frame{aspect-ratio:16/9;width:100%;background:var(--ink);border:2px solid var(--ink);box-shadow:7px 7px 0 var(--ink);position:relative}.player-frame iframe{width:100%;height:100%;border:0;display:block}
-.player-frame:fullscreen{width:100vw;height:100vh;height:100dvh;aspect-ratio:auto;border:0;box-shadow:none;background:#000}
-.player-frame:fullscreen iframe{width:100%;height:100%}
-.player-fullscreen{position:absolute;top:clamp(12px,3vw,32px);right:clamp(12px,3vw,32px);z-index:2;border:2px solid var(--green);border-radius:8px;background:var(--ink);color:var(--cream);padding:10px 14px;font-weight:700;box-shadow:3px 3px 0 var(--green)}
-.player-fullscreen:hover,.player-fullscreen:focus-visible{background:var(--purple);outline:3px solid var(--cream);outline-offset:3px}
 .next-prompt{position:absolute;right:clamp(12px,3vw,32px);bottom:clamp(12px,3vw,32px);z-index:1;border:2px solid var(--green);border-radius:8px;background:var(--ink);color:var(--cream);padding:14px 20px;font-weight:700;font-size:clamp(14px,2vw,20px);box-shadow:4px 4px 0 var(--green)}
 .next-prompt:hover,.next-prompt:focus-visible{background:var(--purple);outline:3px solid var(--cream);outline-offset:3px}
 .controls{display:flex;flex-wrap:wrap;align-items:center;gap:22px;margin-top:20px;font-size:12px}
@@ -63,11 +59,11 @@ button,input{font:inherit}button{cursor:pointer}.shell{width:min(1280px,calc(100
 <section id="playerArea" class="player-area hidden">
 <button id="backButton" class="back" type="button">← back to library</button>
 <div class="player-title"><h2 id="playerHeading">Playlist</h2><small id="playerSubheading">episode</small></div>
-<div id="playerFrame" class="player-frame"><button id="fullscreenBtn" class="player-fullscreen" type="button" aria-label="Entrar em tela cheia" aria-pressed="false">⛶ tela cheia</button><button id="nextPrompt" class="next-prompt hidden" type="button"></button></div>
+<div id="playerFrame" class="player-frame"><button id="nextPrompt" class="next-prompt hidden" type="button"></button></div>
 <div class="controls">
   <button id="prevBtn" class="ctrl" type="button">← anterior</button>
   <button id="nextBtn" class="ctrl" type="button">próximo →</button>
-  <label><input id="autoNext" type="checkbox" checked> auto-next</label>
+  <label><input id="autoNext" type="checkbox"> auto-next</label>
 </div>
 <div class="section-head"><h2>episodes</h2><small id="epCount"></small></div><div id="episodeList" class="episode-list"></div>
 </section>
@@ -81,16 +77,16 @@ button,input{font:inherit}button{cursor:pointer}.shell{width:min(1280px,calc(100
    Cada playlist é um bloco em PLAYLISTS. Cada episódio é UMA linha:
 
      ep("Nome do episódio", "LINK")
-     ep("Nome do episódio", "LINK", 45)   ← 3º valor opcional = duração em minutos
+     ep("Nome do episódio", "LINK", 45)   ← 3º valor opcional = minuto em que aparece "Próximo"
 
    LINK pode ser:
    • YouTube (watch?v=..., youtu.be/..., ou só o ID) → vai pro próximo
      episódio automaticamente quando o vídeo termina (detecção exata).
    • Qualquer outro link de embed (URL do <iframe src="...">) → o site de
      origem não avisa quando o vídeo acaba, então:
-       – se você informar a duração em minutos, aparece o botão para pular os créditos
-         depois desse tempo; com auto-next ligado, avança após 10 segundos;
-       – sem duração, use o botão "próximo →".
+       – se você informar os minutos, o botão "Próximo" aparece nesse ponto
+         (por exemplo, no início dos créditos);
+       – sem duração, o site não consegue detectar o fim do episódio.
    ===================================================================== */
 const ep=(title,url,minutes)=>({title,url,minutes});
 
@@ -372,8 +368,9 @@ function withEmbedAutoplay(url){
   if(!url)return url;
   try{
     const embedUrl=new URL(url,location.href);
-    if(!embedUrl.searchParams.has("autoplay"))embedUrl.searchParams.set("autoplay","1");
-    if(!embedUrl.searchParams.has("muted"))embedUrl.searchParams.set("muted","1");
+    embedUrl.searchParams.set("autoplay","1");
+    embedUrl.searchParams.set("muted","1");
+    embedUrl.searchParams.set("mute","1");
     return embedUrl.toString();
   }catch(e){
     return url;
@@ -448,16 +445,14 @@ function openSeries(i,startEpisode=0){
 }
 
 function clearPlayer(){
-  const fullscreenButton=$("#fullscreenBtn");
   const prompt=$("#nextPrompt");
   clearTimeout(timer);timer=null;
   clearTimeout(autoNextTimer);autoNextTimer=null;
   episodeEnded=false;
-  nextPromptLabel="Próximo episódio →";
   prompt.classList.add("hidden");
   if(ytPlayer&&ytPlayer.destroy){try{ytPlayer.destroy()}catch(e){}}
   ytPlayer=null;$("#playerFrame").innerHTML="";
-  $("#playerFrame").append(fullscreenButton,prompt);
+  $("#playerFrame").appendChild(prompt);
 }
 
 async function play(n,autoplay=true){
@@ -473,12 +468,12 @@ async function play(n,autoplay=true){
 
   const id=ytId(e.url);
   const frame=document.createElement("iframe");
-  frame.allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture";
-  frame.title=e.title;frame.referrerPolicy="strict-origin-when-cross-origin";
+  frame.allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture;fullscreen";
+  frame.allowFullscreen=true;frame.title=e.title;frame.referrerPolicy="strict-origin-when-cross-origin";
 
   if(id){
     // YouTube: detecta o fim do vídeo pela IFrame API
-    frame.src=`https://www.youtube.com/embed/${id}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1&fs=0&autoplay=${autoplay?1:0}&mute=${autoplay?1:0}&origin=${encodeURIComponent(location.origin)}`;
+    frame.src=`https://www.youtube.com/embed/${id}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1&autoplay=${autoplay?1:0}&mute=${autoplay?1:0}&origin=${encodeURIComponent(location.origin)}`;
     $("#playerFrame").appendChild(frame);
     await loadYT();
     if(idx!==n)return;
@@ -495,17 +490,15 @@ async function play(n,autoplay=true){
     // Outros embeds: não há como saber quando acaba → usa duração (se informada)
     frame.src=autoplay?withEmbedAutoplay(e.url):e.url;
     $("#playerFrame").appendChild(frame);
-    if(e.minutes>0)timer=setTimeout(()=>onEnded(true),e.minutes*60000);
+    if(e.minutes>0)timer=setTimeout(onEnded,e.minutes*60000);
   }
 }
 
-function onEnded(skipCredits=false){
+function onEnded(){
   if(episodeEnded||idx>=CATALOG[cur].episodes.length-1)return;
   episodeEnded=true;
-  if(skipCredits)nextPromptLabel="Pular créditos · próximo episódio →";
   const prompt=$("#nextPrompt");
   prompt.classList.remove("hidden");
-  prompt.focus();
   updateNextPrompt();
 }
 
@@ -514,10 +507,10 @@ function updateNextPrompt(){
   if(!episodeEnded)return;
   clearTimeout(autoNextTimer);autoNextTimer=null;
   if($("#autoNext").checked){
-    prompt.textContent=`${nextPromptLabel} (em 10 s)`;
+    prompt.textContent="Próximo episódio → (em 10 s)";
     autoNextTimer=setTimeout(()=>play(idx+1,true),10000);
   }else{
-    prompt.textContent=nextPromptLabel;
+    prompt.textContent="Próximo episódio →";
   }
 }
 
@@ -525,22 +518,6 @@ $("#nextBtn").addEventListener("click",()=>play(idx+1,true));
 $("#prevBtn").addEventListener("click",()=>play(idx-1,true));
 $("#nextPrompt").addEventListener("click",()=>play(idx+1,true));
 $("#autoNext").addEventListener("change",updateNextPrompt);
-$("#fullscreenBtn").addEventListener("click",async()=>{
-  if(document.fullscreenElement){
-    await document.exitFullscreen();
-  }else{
-    const player=$("#playerFrame");
-    if(!player.requestFullscreen)throw new Error("Tela cheia não é suportada neste navegador.");
-    await player.requestFullscreen();
-  }
-});
-document.addEventListener("fullscreenchange",()=>{
-  const isFullscreen=document.fullscreenElement===$("#playerFrame");
-  const button=$("#fullscreenBtn");
-  button.textContent=isFullscreen?"⛶ sair da tela cheia":"⛶ tela cheia";
-  button.setAttribute("aria-label",isFullscreen?"Sair da tela cheia":"Entrar em tela cheia");
-  button.setAttribute("aria-pressed",String(isFullscreen));
-});
 $("#backButton").addEventListener("click",()=>{
   clearPlayer();
   $("#playerArea").classList.add("hidden");$("#library").classList.remove("hidden");
