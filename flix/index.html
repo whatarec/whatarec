@@ -28,7 +28,9 @@ button,input{font:inherit}button{cursor:pointer}.shell{width:min(1280px,calc(100
 .play-link:hover,.back:hover,.ctrl:hover{color:var(--pink)}
 .player-area{padding:22px 0 70px}.back{margin-bottom:18px}.player-title{display:flex;align-items:baseline;justify-content:space-between;gap:20px;margin-bottom:14px}
 .player-title h2{font-size:clamp(22px,4vw,38px);letter-spacing:-.07em;margin:0}
-.player-frame{aspect-ratio:16/9;width:100%;background:var(--ink);border:2px solid var(--ink);box-shadow:7px 7px 0 var(--ink)}.player-frame iframe{width:100%;height:100%;border:0;display:block}
+.player-frame{aspect-ratio:16/9;width:100%;background:var(--ink);border:2px solid var(--ink);box-shadow:7px 7px 0 var(--ink);position:relative}.player-frame iframe{width:100%;height:100%;border:0;display:block}
+.next-prompt{position:absolute;right:clamp(12px,3vw,32px);bottom:clamp(12px,3vw,32px);z-index:1;border:2px solid var(--green);border-radius:8px;background:var(--ink);color:var(--cream);padding:14px 20px;font-weight:700;font-size:clamp(14px,2vw,20px);box-shadow:4px 4px 0 var(--green)}
+.next-prompt:hover,.next-prompt:focus-visible{background:var(--purple);outline:3px solid var(--cream);outline-offset:3px}
 .controls{display:flex;flex-wrap:wrap;align-items:center;gap:22px;margin-top:20px;font-size:12px}
 .controls label{display:flex;align-items:center;gap:8px;cursor:pointer;margin-left:auto}
 .controls input{accent-color:var(--purple);width:16px;height:16px}
@@ -56,7 +58,7 @@ button,input{font:inherit}button{cursor:pointer}.shell{width:min(1280px,calc(100
 <section id="playerArea" class="player-area hidden">
 <button id="backButton" class="back" type="button">← back to library</button>
 <div class="player-title"><h2 id="playerHeading">Playlist</h2><small id="playerSubheading">episode</small></div>
-<div id="playerFrame" class="player-frame"></div>
+<div id="playerFrame" class="player-frame"><button id="nextPrompt" class="next-prompt hidden" type="button"></button></div>
 <div class="controls">
   <button id="prevBtn" class="ctrl" type="button">← anterior</button>
   <button id="nextBtn" class="ctrl" type="button">próximo →</button>
@@ -245,6 +247,25 @@ const PLAYLISTS=[
   ep("Ep 10 - 03/04","https://youtu.be/dk45OSjbj8c?si=_SNiQD6_UofaFnSb"),
   ep("Ep 10 - 04/04","https://youtu.be/4RCWEcb6pac?si=mRD7KBW1o3gzaLhk"),
 
+  ]},
+ {title:"The Hidden Shadows (2026)",category:"SERIES",mark:"10",episodes:[
+  ep("Ep 01","https://vidbasic.top/embed/rwj82trklkp", 62),
+  ep("Ep 02","https://vidbasic.top/embed/j14b3uklpll", 50.25),
+  ep("Ep 03","https://vidbasic.top/embed/m193qujpep4", 58),
+  ep("Ep 04","https://vidbasic.top/embed/n6bwrundkdr", 52),
+  ep("Ep 05","https://vidbasic.top/embed/28g46u9mem8", 56),
+  ep("Ep 06","https://t.kisskh.id/PVBY",46),
+  ep("Ep 07","https://vidbasic.top/embed/m193qujpdba", 45),
+  ep("Ep 08","https://vidbasic.top/embed/n6bwrundwj8", 51),
+  ep("Ep 09","https://vidbasic.top/embed/z2j3eu4aaj3", 49),
+  ep("Ep 10","https://vidbasic.top/embed/28g46u9mmnm", 45),
+  ep("Ep 11","https://vidbasic.top/embed/gqrabha9w48", 45),
+  ep("Ep 12",""),
+  ep("Ep 13",""),
+  ep("Ep 14",""),
+  ep("Ep 15",""),
+
+
  ]},
  {title:"Full Seasons & Movies",category:"Full Season",mark:"FULL",episodes:[
   ep("Heart Code","https://youtu.be/z5Lwo2N_bHA?si=Wkm5xXETEelR7b6t"),
@@ -303,7 +324,7 @@ const CATALOG=PLAYLISTS.concat([{
 /* ===================== FIM DA CONFIGURAÇÃO ===================== */
 
 const $=s=>document.querySelector(s);
-let cur=0,idx=0,ytPlayer=null,timer=null,ytReady=null;
+let cur=0,idx=0,ytPlayer=null,timer=null,autoNextTimer=null,ytReady=null,episodeEnded=false;
 
 function watchedKey(seriesIndex,episodeIndex){
   return `whataflix:watched:${seriesIndex}:${episodeIndex}`;
@@ -362,9 +383,14 @@ function openSeries(i){
 }
 
 function clearPlayer(){
+  const prompt=$("#nextPrompt");
   clearTimeout(timer);timer=null;
+  clearTimeout(autoNextTimer);autoNextTimer=null;
+  episodeEnded=false;
+  prompt.classList.add("hidden");
   if(ytPlayer&&ytPlayer.destroy){try{ytPlayer.destroy()}catch(e){}}
   ytPlayer=null;$("#playerFrame").innerHTML="";
+  $("#playerFrame").appendChild(prompt);
 }
 
 async function play(n,autoplay=true){
@@ -393,17 +419,35 @@ async function play(n,autoplay=true){
     // Outros embeds: não há como saber quando acaba → usa duração (se informada)
     frame.src=e.url;
     $("#playerFrame").appendChild(frame);
-    if(e.minutes&&autoplay!==null){timer=setTimeout(onEnded,e.minutes*60000);}
+    if(e.minutes>0)timer=setTimeout(onEnded,e.minutes*60000);
   }
 }
 
 function onEnded(){
-  if(!$("#autoNext").checked)return;
-  if(idx<CATALOG[cur].episodes.length-1)play(idx+1,true);
+  if(episodeEnded||idx>=CATALOG[cur].episodes.length-1)return;
+  episodeEnded=true;
+  const prompt=$("#nextPrompt");
+  prompt.classList.remove("hidden");
+  prompt.focus();
+  updateNextPrompt();
+}
+
+function updateNextPrompt(){
+  const prompt=$("#nextPrompt");
+  if(!episodeEnded)return;
+  clearTimeout(autoNextTimer);autoNextTimer=null;
+  if($("#autoNext").checked){
+    prompt.textContent="Próximo episódio → (em 10 s)";
+    autoNextTimer=setTimeout(()=>play(idx+1,true),10000);
+  }else{
+    prompt.textContent="Próximo episódio →";
+  }
 }
 
 $("#nextBtn").addEventListener("click",()=>play(idx+1,true));
 $("#prevBtn").addEventListener("click",()=>play(idx-1,true));
+$("#nextPrompt").addEventListener("click",()=>play(idx+1,true));
+$("#autoNext").addEventListener("change",updateNextPrompt);
 $("#backButton").addEventListener("click",()=>{
   clearPlayer();
   $("#playerArea").classList.add("hidden");$("#library").classList.remove("hidden");
