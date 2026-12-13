@@ -2,6 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<base href="/flix/">
 <title>whatarec!? 🍿 </title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -394,24 +395,42 @@ function saveViewState(){
   try{sessionStorage.setItem("whataflix:libraryScroll",String(libraryScroll))}catch(e){}
 }
 
-function setViewHash(seriesIndex,episodeIndex){
-  history.replaceState(null,"",`#series=${encodeURIComponent(seriesIndex)}&episode=${encodeURIComponent(episodeIndex)}`);
-  try{sessionStorage.setItem("whataflix:state",JSON.stringify({seriesIndex,episodeIndex}))}catch(e){}
+function playlistSlug(seriesIndex){
+  return CATALOG[seriesIndex].title.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 }
 
-function clearViewHash(){
-  history.replaceState(null,"","#");
+function setViewRoute(seriesIndex,episodeIndex){
+  history.replaceState(null,"",`/flix/${playlistSlug(seriesIndex)}/${episodeIndex+1}`);
+}
+
+function clearViewRoute(){
+  history.replaceState(null,"","/flix/");
   try{sessionStorage.removeItem("whataflix:state")}catch(e){}
 }
 
 function readViewHash(){
   const params=new URLSearchParams(location.hash.slice(1));
+  if(params.get("series")===null)return null;
   const seriesIndex=Number(params.get("series"));
-  const episodeIndex=Number(params.get("episode"));
+  const episode=params.get("episode");
+  const episodeIndex=episode===null?0:Number(episode);
   if(Number.isInteger(seriesIndex)&&CATALOG[seriesIndex]){
     return {seriesIndex,episodeIndex:Number.isInteger(episodeIndex)?episodeIndex:0};
   }
   return null;
+}
+
+function readViewRoute(){
+  const segments=location.pathname.split("/").filter(Boolean);
+  if(segments[0]==="flix"&&segments.length===3){
+    const seriesIndex=CATALOG.findIndex((series,index)=>playlistSlug(index)===segments[1]);
+    const episodeNumber=Number(segments[2]);
+    if(seriesIndex>=0&&Number.isInteger(episodeNumber)&&episodeNumber>=1&&episodeNumber<=CATALOG[seriesIndex].episodes.length){
+      return {seriesIndex,episodeIndex:episodeNumber-1};
+    }
+    return null;
+  }
+  return readViewHash();
 }
 
 function openSeries(i,startEpisode=0){
@@ -445,7 +464,7 @@ async function play(n,autoplay=true){
   const eps=CATALOG[cur].episodes;
   if(n<0||n>=eps.length)return;
   idx=n;const e=eps[n];
-  setViewHash(cur,n);
+  setViewRoute(cur,n);
   markWatched(cur,n);
   clearPlayer();
   $("#playerSubheading").textContent=`${e.title} · ${n+1}/${eps.length}`;
@@ -525,7 +544,7 @@ document.addEventListener("fullscreenchange",()=>{
 $("#backButton").addEventListener("click",()=>{
   clearPlayer();
   $("#playerArea").classList.add("hidden");$("#library").classList.remove("hidden");
-  clearViewHash();
+  clearViewRoute();
   window.scrollTo({top:libraryScroll,behavior:"smooth"});
 });
 
@@ -536,7 +555,7 @@ window.addEventListener("scroll",()=>{
   try{sessionStorage.setItem("whataflix:libraryScroll",String(libraryScroll))}catch(e){}
 },{passive:true});
 
-const restoredView=readViewHash();
+const restoredView=readViewRoute();
 if(restoredView){
   openSeries(restoredView.seriesIndex,restoredView.episodeIndex);
 }else{
