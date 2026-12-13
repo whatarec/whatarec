@@ -1,0 +1,3 @@
+Pasta "app" pronta para subir no seu site (whatarec.com/app/).
+Copie a pasta "app" para a raiz do repositorio do site, faca commit e push.
+Detalhes: docs/SUBFOLDER_HOSTING.md no projeto completo.
