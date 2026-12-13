@@ -83,7 +83,8 @@ button,input{font:inherit}button{cursor:pointer}.shell{width:min(1280px,calc(100
      episódio automaticamente quando o vídeo termina (detecção exata).
    • Qualquer outro link de embed (URL do <iframe src="...">) → o site de
      origem não avisa quando o vídeo acaba, então:
-       – se você informar a duração em minutos, avança sozinho depois desse tempo;
+       – se você informar a duração em minutos, aparece o botão para pular os créditos
+         depois desse tempo; com auto-next ligado, avança após 10 segundos;
        – sem duração, use o botão "próximo →".
    ===================================================================== */
 const ep=(title,url,minutes)=>({title,url,minutes});
@@ -324,7 +325,7 @@ const CATALOG=PLAYLISTS.concat([{
 /* ===================== FIM DA CONFIGURAÇÃO ===================== */
 
 const $=s=>document.querySelector(s);
-let cur=0,idx=0,ytPlayer=null,timer=null,autoNextTimer=null,ytReady=null,episodeEnded=false;
+let cur=0,idx=0,ytPlayer=null,timer=null,autoNextTimer=null,ytReady=null,episodeEnded=false,nextPromptLabel="Próximo episódio →";
 
 function watchedKey(seriesIndex,episodeIndex){
   return `whataflix:watched:${seriesIndex}:${episodeIndex}`;
@@ -428,6 +429,7 @@ function clearPlayer(){
   clearTimeout(timer);timer=null;
   clearTimeout(autoNextTimer);autoNextTimer=null;
   episodeEnded=false;
+  nextPromptLabel="Próximo episódio →";
   prompt.classList.add("hidden");
   if(ytPlayer&&ytPlayer.destroy){try{ytPlayer.destroy()}catch(e){}}
   ytPlayer=null;$("#playerFrame").innerHTML="";
@@ -469,13 +471,14 @@ async function play(n,autoplay=true){
     // Outros embeds: não há como saber quando acaba → usa duração (se informada)
     frame.src=autoplay?withEmbedAutoplay(e.url):e.url;
     $("#playerFrame").appendChild(frame);
-    if(e.minutes>0)timer=setTimeout(onEnded,e.minutes*60000);
+    if(e.minutes>0)timer=setTimeout(()=>onEnded(true),e.minutes*60000);
   }
 }
 
-function onEnded(){
+function onEnded(skipCredits=false){
   if(episodeEnded||idx>=CATALOG[cur].episodes.length-1)return;
   episodeEnded=true;
+  if(skipCredits)nextPromptLabel="Pular créditos · próximo episódio →";
   const prompt=$("#nextPrompt");
   prompt.classList.remove("hidden");
   prompt.focus();
@@ -487,10 +490,10 @@ function updateNextPrompt(){
   if(!episodeEnded)return;
   clearTimeout(autoNextTimer);autoNextTimer=null;
   if($("#autoNext").checked){
-    prompt.textContent="Próximo episódio → (em 10 s)";
+    prompt.textContent=`${nextPromptLabel} (em 10 s)`;
     autoNextTimer=setTimeout(()=>play(idx+1,true),10000);
   }else{
-    prompt.textContent="Próximo episódio →";
+    prompt.textContent=nextPromptLabel;
   }
 }
 
