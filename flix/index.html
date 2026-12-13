@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--cream:#FFFCE7;--paper2:#efe8bf;--ink:#14110f;--pink:#ec008c;--purple:#54277f;--green:#D2FF1F;--muted:#716b5d;--line:rgba(20,17,15,.28)}
+:root{--mask-w:60px;--mask-h:52px;--mask-r:0px;--mask-b:0px;--cream:#FFFCE7;--paper2:#efe8bf;--ink:#14110f;--pink:#ec008c;--purple:#54277f;--green:#D2FF1F;--muted:#716b5d;--line:rgba(20,17,15,.28)}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;background:var(--cream);color:var(--ink);font-family:"Geist Mono",ui-monospace,monospace;font-size:14px;line-height:1.55}
 button,input{font:inherit}button{cursor:pointer}.shell{width:min(1280px,calc(100% - 48px));margin:auto}
 :focus-visible{outline:3px solid var(--pink);outline-offset:3px}
@@ -37,6 +37,8 @@ button,input{font:inherit}button{cursor:pointer}.shell{width:min(1280px,calc(100
 .btn-box{border:1px solid var(--cream);border-radius:10px;background:var(--ink);color:var(--cream);padding:10px 13px;font-weight:100;box-shadow:2px px 0 var(--green)}
 .btn-box:hover,.btn-box:focus-visible{background:var(--purple);outline:3px solid var(--cream);outline-offset:1px}
 .btn-box:disabled{opacity:.35;cursor:default}
+/* Redireciona o clique no fullscreen do player para a tela cheia com os controles de episódio. */
+.fs-mask{position:absolute;right:var(--mask-r);bottom:var(--mask-b);width:var(--mask-w);height:var(--mask-h);z-index:2;background:transparent;border:0;padding:0;cursor:pointer}
 /* Barra de controles em tela cheia: só aparece ao mexer o mouse/controle no topo */
 .fs-hot,.fs-bar{display:none}
 .player-frame:fullscreen .fs-hot{display:block}
@@ -84,9 +86,10 @@ window.addEventListener("error",function(e){
 <button id="backButton" class="back" type="button">← back to library</button>
 <div class="player-title"><h2 id="playerHeading">Playlist</h2><small id="playerSubheading">episode</small></div>
 <div id="playerFrame" class="player-frame">
+  <button id="fsMask" class="fs-mask" type="button" aria-label="Tela cheia com botões de episódio" title=""></button>
   <div id="fsHot" class="fs-hot"></div>
   <div id="fsBar" class="fs-bar">
-    <button id="fsPrev" class="btn-box" type="button">← prev.</button>
+    <button id="fsPrev" class="btn-box" type="button">←prev.</button>
     <div id="fsTitle" class="fs-title"></div>
     <button id="fsNext" class="btn-box" type="button">next →</button>
     <button id="fsExit" class="btn-box" type="button">✕</button>
@@ -578,6 +581,7 @@ $("#prevBtn").addEventListener("click",goPrev);
 $("#fsNext").addEventListener("click",()=>{goNext();showBar()});
 $("#fsPrev").addEventListener("click",()=>{goPrev();showBar()});
 $("#fsExit").addEventListener("click",toggleFs);
+$("#fsMask").addEventListener("click",toggleFs);
 ["pointermove","pointerdown","touchstart"].forEach(t=>{
   $("#fsHot").addEventListener(t,showBar,{passive:true});
   $("#fsBar").addEventListener(t,showBar,{passive:true});
