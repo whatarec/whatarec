@@ -362,6 +362,18 @@ function loadYT(){
   return ytReady;
 }
 
+function withEmbedAutoplay(url){
+  if(!url)return url;
+  try{
+    const embedUrl=new URL(url,location.href);
+    if(!embedUrl.searchParams.has("autoplay"))embedUrl.searchParams.set("autoplay","1");
+    if(!embedUrl.searchParams.has("muted"))embedUrl.searchParams.set("muted","1");
+    return embedUrl.toString();
+  }catch(e){
+    return url;
+  }
+}
+
 function renderSeries(){
   const cards=[{series:CATALOG[RECENT_INDEX],index:RECENT_INDEX},...PLAYLISTS.map((series,index)=>({series,index}))];
   $("#seriesCount").textContent=`${CATALOG.length} titles`;
@@ -408,7 +420,7 @@ function openSeries(i,startEpisode=0){
   refreshWatchedEpisodes(i);
   document.querySelectorAll("[data-episode]").forEach(b=>b.addEventListener("click",()=>play(Number(b.dataset.episode))));
   window.scrollTo({top:0});
-  play(Math.max(0,Math.min(startEpisode,eps.length-1)),false);
+  play(Math.max(0,Math.min(startEpisode,eps.length-1)),true);
 }
 
 function clearPlayer(){
@@ -440,14 +452,22 @@ async function play(n,autoplay=true){
 
   if(id){
     // YouTube: detecta o fim do vídeo pela IFrame API
-    frame.src=`https://www.youtube.com/embed/${id}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1&autoplay=${autoplay?1:0}&origin=${encodeURIComponent(location.origin)}`;
+    frame.src=`https://www.youtube.com/embed/${id}?enablejsapi=1&rel=0&modestbranding=1&playsinline=1&autoplay=${autoplay?1:0}&mute=${autoplay?1:0}&origin=${encodeURIComponent(location.origin)}`;
     $("#playerFrame").appendChild(frame);
     await loadYT();
     if(idx!==n)return;
-    ytPlayer=new YT.Player(frame,{events:{onStateChange:ev=>{if(ev.data===0)onEnded();}}});
+    ytPlayer=new YT.Player(frame,{events:{
+      onReady:ev=>{
+        if(autoplay){
+          ev.target.mute();
+          ev.target.playVideo();
+        }
+      },
+      onStateChange:ev=>{if(ev.data===0)onEnded();}
+    }});
   }else{
     // Outros embeds: não há como saber quando acaba → usa duração (se informada)
-    frame.src=e.url;
+    frame.src=autoplay?withEmbedAutoplay(e.url):e.url;
     $("#playerFrame").appendChild(frame);
     if(e.minutes>0)timer=setTimeout(onEnded,e.minutes*60000);
   }
